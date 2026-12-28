@@ -35,9 +35,10 @@ to their own Infor tenant can use this as-is.
 
 1. **Download this repo** — click the green **Code** button above → **Download ZIP**
    — and unzip it anywhere (e.g. Desktop or Downloads).
-2. Drop your credentials file(s) into the unzipped folder:
+2. Drop your credentials file(s) into the **`creds`** folder inside the unzipped folder:
    - Rename your production credentials to `credentials.ionapi` (required)
    - (Optional) Rename a training credentials file to `credentials_trn.ionapi` if you have access to a training environment
+   - Signing in with your own Infor login instead? Use the [Web App file names](#signing-in-with-your-own-infor-login-web-app). One file is enough, for either environment.
 3. Run the installer:
    - **macOS:** double-click `install.command`
    - **Windows:** double-click `install.bat`
@@ -208,15 +209,16 @@ block. (Company number defaults to `1` for both; override with
 | `claude_project_instructions.md` | **Recommended** — Claude Project instructions for environment-aware querying (see Using this in a Claude Project) |
 | `SX_Dictionary_AI_v3.md` | CSD/SX.e table & field reference — optional Claude Project Knowledge file (see above) |
 | `compass-query-agent-instructions.md` | Starting-point Claude Project Instructions template (see above) |
-| `credentials.ionapi` | **You provide this** — your own Infor ION API service-account credentials for production. Never commit it; see Security below. |
-| `credentials_trn.ionapi` | **You provide this** — your own Infor ION API service-account credentials for training environment (optional). Never commit it; see Security below. |
+| `creds/` | **Put your `.ionapi` files here.** Git ignores everything in it except its README |
+| `creds/credentials.ionapi` | **You provide this** — your own Infor ION API service-account credentials for production. Never commit it; see Security below. |
+| `creds/credentials_trn.ionapi` | **You provide this** — your own Infor ION API service-account credentials for training environment (optional). Never commit it; see Security below. |
 
 ## Manual setup
 
 If you'd rather not run the one-click installer, you can do it by hand:
 
-1. Clone or download this repo, and place your `.ionapi` file inside it as
-   `credentials.ionapi`.
+1. Clone or download this repo, and place your `.ionapi` file in its `creds`
+   folder as `credentials.ionapi`.
 2. Build the environment:
 
    **macOS / Linux:**
@@ -318,13 +320,13 @@ The whole folder is self-contained. To move it:
 3. Update the paths in the Claude Desktop config to match the new location
    and OS (see the Windows path format above).
 
-`credentials.ionapi` travels with the folder, so there's no re-entering secrets
+Your `creds` folder travels with it, so there's no re-entering secrets
 — just make sure you're not copying it somewhere less secure than where it
 started.
 
 ## How it works
 
-1. **Auth** — reads `credentials.ionapi`, performs an OAuth2 token request
+1. **Auth** — reads your `.ionapi` file from `creds`, performs an OAuth2 token request
    against the ION token endpoint (`pu` + `ot`) using the grant the file is set
    up for (see [OAuth grant types and scopes](#oauth-grant-types-and-scopes)),
    caches the bearer token and refreshes it ~60s before expiry.
@@ -436,7 +438,7 @@ Apps**, add an app of type **Web Application**, set its **Redirect URL** to
 to sign in again whenever an access token expires, then **Download credentials**. Any free
 port works; the server reads it from the file.
 
-**Name the file** for its environment and put it next to `server.py`:
+**Name the file** for its environment and put it in the `creds` folder:
 
 | File name | Environment |
 |---|---|
@@ -444,7 +446,7 @@ port works; the server reads it from the file.
 | `webapp-compass-trn.ionapi` | Training |
 
 A Web App file is used in preference to `credentials.ionapi` / `credentials_trn.ionapi`
-for the same environment. To keep the file somewhere else, set `IONAPI_FILE` or
+for the same environment in the same folder. To keep the file somewhere else, set `IONAPI_FILE` or
 `IONAPI_FILE_TRN` to its path. A file named for the other environment is refused.
 
 **What users see.** The first request opens the browser. After signing in they return to
@@ -460,11 +462,18 @@ use `localhost` for real use.
 
 `fetch_csd` still sends the operator from `CSD_OPERATOR_INIT`, whoever is signed in.
 
+## Where credentials files go
+
+Keep `.ionapi` files in the `creds` folder. The server looks there first, then next to
+`server.py`, so existing installs keep working without moving anything. `IONAPI_FILE` and
+`IONAPI_FILE_TRN` override both.
+
 ## Security
 
-- `credentials.ionapi` contains live secrets for your Infor tenant. **Never
+- The files in `creds` contain live secrets for your Infor tenant. **Never
   commit it to git or share it outside your organization.** The included
-  `.gitignore` keeps it (and any other `*.ionapi` file) out of version control.
+  `.gitignore` keeps everything in `creds` except its README, and any `*.ionapi` file
+  elsewhere, out of version control.
 - When giving the server to someone outside your organization (a vendor, say),
   create a dedicated client-credentials Authorized App for them with enforced
   scopes limited to what they need, and send them only that file — never your
@@ -485,7 +494,7 @@ use `localhost` for real use.
 | Windows: "python is not recognized" / Python not found | Run `install.bat` and answer **Y** when it offers to install Python. Or install Python from python.org yourself (tick "Add Python to PATH") and try again. |
 | Windows: installer says only the Microsoft Store version of Python is installed | The Store build can't be used here. Let the installer install the python.org version (it can sit alongside the Store one), or install it yourself with `winget install --id Python.Python.3.13 -e --source winget --scope user`. |
 | `OAuth token request failed` | Credentials expired/revoked. Re-download the `.ionapi` from the Infor ION API portal and replace `credentials.ionapi`. |
-| `No .ionapi file found` | Ensure `credentials.ionapi` sits next to `server.py`, or set `IONAPI_FILE`. |
+| `No .ionapi file found` | Put `credentials.ionapi` (or a Web App file) in the `creds` folder, or set `IONAPI_FILE`. |
 | `Infor sign-in needed` | Finish signing in on the page in your browser, then repeat the request. |
 | Infor shows a redirect URL error when signing in | The app's Redirect URL in ION API no longer matches the `.ionapi` file. Download the file again. |
 | `Could not start the sign-in listener on port ...` | Another program uses that port. Close it, or change the port in the app's Redirect URL and download the file again. |

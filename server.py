@@ -6,7 +6,7 @@ A thin MCP server that wraps the Infor Compass (Data Fabric) SQL API so Claude
 can run SQL queries against Infor directly from chat.
 
 Credentials are read from standard Infor `.ionapi` files (the native format you
-download from the ION API portal). Nothing is hardcoded. To move this to another
+download from the ION API portal), kept in creds/. Nothing is hardcoded. To move this to another
 machine, copy the whole folder — that's it.
 
 Two environments are supported: production and training (TRN). A Web App file

@@ -47,6 +47,9 @@ DEFAULT_CSD_BATCH_SIZE = int(os.environ.get("CSD_BATCH_SIZE", "500"))
 # open longer. Kept under a minute because MCP clients time out slow calls.
 SIGN_IN_WAIT = float(os.environ.get("COMPASS_SIGN_IN_WAIT", "45"))
 
+# Recommended folder for .ionapi files, inside the compass-mcp folder.
+CREDS_DIR = "creds"
+
 # Web App (browser sign-in) files are recognised by name, which also says which
 # environment they are for. Keyed by the other credentials name for that one.
 WEBAPP_FILES = {
@@ -74,10 +77,11 @@ def find_ionapi_file(
 
     Priority:
       1. The env var named by *env_var* (absolute or relative path, ~ expansion supported)
-      2. A Web App file for this environment (see WEBAPP_FILES) next to this module
-      3. A file named *default_name* next to this module
+      2. In the creds/ folder next to this module: a Web App file for this
+         environment (see WEBAPP_FILES), then a file named *default_name*
+      3. The same names next to this module
       4. (only for default env) the first other *.ionapi file next to this module
-      5. The same names in ~/compass-mcp — the standard install location used
+      5. The same names in ~/compass-mcp/creds, then ~/compass-mcp — the standard install location used
          by install.command/install.bat, so standalone tools (like the Query
          App shared on its own) can find credentials from an existing
          compass-mcp install without needing their own copy.
@@ -92,9 +96,14 @@ def find_ionapi_file(
 
     here = (start or Path(__file__).resolve().parent)
     names = (*WEBAPP_FILES.get(default_name, ()), default_name)
-    for name in names:
-        if (here / name).is_file():
-            return here / name
+
+    def named_file(folder: Path) -> Path | None:
+        paths = (d / name for d in (folder / CREDS_DIR, folder) for name in names)
+        return next((p for p in paths if p.is_file()), None)
+
+    found = named_file(here)
+    if found:
+        return found
 
     # Fallback glob only for the production (default) case so TRN doesn't
     # accidentally pick up the wrong file. Web App files were handled above, so
@@ -107,13 +116,13 @@ def find_ionapi_file(
             return candidates[0]
 
     mcp_install = Path.home() / "compass-mcp"
-    for name in names:
-        if (mcp_install / name).is_file():
-            return mcp_install / name
+    found = named_file(mcp_install)
+    if found:
+        return found
 
     raise FileNotFoundError(
-        f"No .ionapi file found. Set {env_var}, place {' or '.join(names)} "
-        f"next to {here}, or install compass-mcp first (this tool also looks "
+        f"No .ionapi file found. Place {' or '.join(names)} in "
+        f"{here / CREDS_DIR}, set {env_var}, or install compass-mcp first (this tool also looks "
         f"in ~/{mcp_install.name})."
     )
 

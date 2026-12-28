@@ -121,9 +121,28 @@ def test_training_file_is_never_picked_for_production(tmp_path):
         cc.find_ionapi_file(tmp_path)
 
 
+@pytest.mark.parametrize("env, name", [
+    ((), "credentials.ionapi"),
+    (("IONAPI_FILE_TRN", "credentials_trn.ionapi"), "credentials_trn.ionapi"),
+])
+def test_creds_folder_is_searched_first(tmp_path, env, name):
+    put(tmp_path, name)
+    assert cc.find_ionapi_file(tmp_path, *env) == tmp_path / name
+    put(tmp_path / "creds", name)
+    assert cc.find_ionapi_file(tmp_path, *env) == tmp_path / "creds" / name
+
+
+def test_creds_folder_with_only_training_does_not_serve_production(tmp_path):
+    put(tmp_path / "creds", "webapp-compass-trn.ionapi")
+    with pytest.raises(FileNotFoundError, match="creds"):
+        cc.find_ionapi_file(tmp_path)
+
+
 def test_installed_folder_is_searched(tmp_path):
     put(tmp_path / "home" / "compass-mcp", "webapp-compass.ionapi")
     assert cc.find_ionapi_file(tmp_path).name == "webapp-compass.ionapi"
+    put(tmp_path / "home" / "compass-mcp" / "creds", "credentials.ionapi")
+    assert cc.find_ionapi_file(tmp_path).parent.name == "creds"
 
 
 def test_env_var_pointing_at_the_other_environment_is_refused(tmp_path, monkeypatch):

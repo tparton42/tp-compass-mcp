@@ -48,20 +48,21 @@ if /I not "%SOURCE_DIR%"=="%DEST%" (
 )
 
 REM Test production unless only a training Web App file was supplied.
+REM Same search order as find_ionapi_file() in compass_client.py.
 set "SELFTEST=--selftest"
-set "WEBAPP="
-if exist "%DEST%\webapp-compass-prd.ionapi" set "WEBAPP=1"
-if exist "%DEST%\webapp-compass.ionapi" set "WEBAPP=1"
-if defined WEBAPP goto have_credentials
-if exist "%DEST%\credentials.ionapi" goto have_credentials
-if exist "%DEST%\webapp-compass-trn.ionapi" (
-  set "WEBAPP=1"
-  set "SELFTEST=--selftest --trn"
-  goto have_credentials
+set "CRED="
+for %%d in ("%DEST%\creds" "%DEST%") do for %%f in (webapp-compass-prd webapp-compass credentials) do (
+  if not defined CRED if exist "%%~d\%%f.ionapi" set "CRED=%%f"
 )
+if defined CRED goto have_credentials
+set "SELFTEST=--selftest --trn"
+for %%d in ("%DEST%\creds" "%DEST%") do (
+  if not defined CRED if exist "%%~d\webapp-compass-trn.ionapi" set "CRED=webapp-compass-trn"
+)
+if defined CRED goto have_credentials
 echo   ERROR: No .ionapi credentials file found.
-echo   Place one of these in %SOURCE_DIR%
-echo   ^(next to install.bat^) before running this installer:
+echo   Place one of these in %SOURCE_DIR%\creds
+echo   before running this installer:
 echo     webapp-compass.ionapi  - you sign in with your own Infor login
 echo     credentials.ionapi     - a service account or client-credentials app
 echo   They come from your Infor ION API portal
@@ -105,7 +106,7 @@ echo.
 
 REM --- 4. Test the Compass connection -----------------------------------------
 echo [4/5] Testing the Compass connection ...
-if defined WEBAPP echo   Your browser will open. Sign in with your Infor credentials to continue.
+if not "%CRED%"=="credentials" echo   Your browser will open. Sign in with your Infor credentials to continue.
 "%VENV_PY%" "%DEST%\server.py" %SELFTEST% 2>&1 | findstr /C:"\"response\": \"pong\"" >nul
 if errorlevel 1 (
   echo   ERROR: Could not reach Compass / authentication failed.

@@ -60,19 +60,22 @@ fi
 cd "$DEST" || { err "Could not enter $DEST"; read -r -p "Press Return to close."; exit 1; }
 
 # Test production unless only a training Web App file was supplied.
+# Same search order as find_ionapi_file() in compass_client.py.
 SELFTEST=(--selftest)
-WEBAPP=""
-if [ -f "$DEST/webapp-compass-prd.ionapi" ] || [ -f "$DEST/webapp-compass.ionapi" ]; then
-  WEBAPP=1
-elif [ -f "$DEST/credentials.ionapi" ]; then
-  :
-elif [ -f "$DEST/webapp-compass-trn.ionapi" ]; then
-  WEBAPP=1
+CRED=""
+for f in {creds/,}{webapp-compass-prd,webapp-compass,credentials}.ionapi; do
+  [ -z "$CRED" ] && [ -f "$DEST/$f" ] && CRED="$f"
+done
+if [ -z "$CRED" ]; then
   SELFTEST+=(--trn)
-else
+  for f in {creds/,}webapp-compass-trn.ionapi; do
+    [ -z "$CRED" ] && [ -f "$DEST/$f" ] && CRED="$f"
+  done
+fi
+if [ -z "$CRED" ]; then
   err "No .ionapi credentials file found."
-  echo "    Place one of these in $SOURCE_DIR"
-  echo "    (next to install.command) before running this installer:"
+  echo "    Place one of these in $SOURCE_DIR/creds"
+  echo "    before running this installer:"
   echo "      webapp-compass.ionapi  - you sign in with your own Infor login"
   echo "      credentials.ionapi     - a service account or client-credentials app"
   echo "    They come from your Infor ION API portal"
@@ -97,7 +100,7 @@ echo
 
 # --- 4. Test the Compass connection -------------------------------------------
 bold "[4/5] Testing the Compass connection ..."
-[ -n "$WEBAPP" ] && echo "Your browser will open. Sign in with your Infor credentials to continue."
+[[ "$CRED" == *webapp-* ]] && echo "Your browser will open. Sign in with your Infor credentials to continue."
 if "$DEST/.venv/bin/python" "$DEST/server.py" "${SELFTEST[@]}" 2>&1 | grep -q '"response": "pong"'; then
   ok "Connected to Compass successfully (pong)"
 else
