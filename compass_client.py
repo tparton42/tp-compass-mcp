@@ -129,7 +129,7 @@ def find_ionapi_file(
 
 GRANT_PASSWORD = "password"
 GRANT_CLIENT_CREDENTIALS = "client_credentials"
-# Web App files: the user signs in in a browser. Infor writes no "gt" in these.
+# Browser sign-in. Infor writes no "gt" in these.
 GRANT_AUTHORIZATION_CODE = "authorization_code"
 SUPPORTED_GRANTS = (GRANT_PASSWORD, GRANT_CLIENT_CREDENTIALS)
 
@@ -171,8 +171,8 @@ def resolve_grant(raw: dict[str, Any]) -> str:
     """Decide which OAuth2 grant an .ionapi file is meant for.
 
     ``gt`` wins when present. Older password-grant files have no ``gt`` and are
-    recognised by their service-account keys (``saak``/``sask``), and Web App
-    files by their redirect URL (``ru``) and authorization endpoint (``oa``).
+    recognised by their service-account keys (``saak``/``sask``), and browser
+    sign-in files by their redirect URL (``ru``) and authorization endpoint (``oa``).
     """
     gt = raw.get("gt")
     if gt:
@@ -189,7 +189,7 @@ def resolve_grant(raw: dict[str, Any]) -> str:
     raise ValueError(
         "cannot tell which OAuth2 grant to use: no 'gt' key, no 'saak'/'sask' "
         "service-account keys and no 'ru' redirect URL (expected gt=client_credentials, "
-        "a password-grant file or a Web App file)"
+        "a password-grant file or a browser sign-in file)"
     )
 
 
@@ -418,8 +418,8 @@ class SignInRequired(RuntimeError):
     """The user has to finish signing in in their browser before a retry can work."""
 
 
-class WebAppTokenManager(TokenManager):
-    """Tokens for a Web App file: the user signs in with their own Infor account.
+class BrowserTokenManager(TokenManager):
+    """Tokens for browser sign-in: the user signs in with their own Infor account.
 
     Tokens live in memory only, so each start of the server asks for a new
     sign-in. While it runs, the refresh token (if the Authorized App issues
@@ -486,8 +486,8 @@ class WebAppTokenManager(TokenManager):
         return self._token
 
 
-_web_app_tokens: dict[tuple[str, str, str], WebAppTokenManager] = {}
-_web_app_tokens_lock = threading.Lock()
+_browser_tokens: dict[tuple[str, str, str], BrowserTokenManager] = {}
+_browser_tokens_lock = threading.Lock()
 
 
 def token_manager_for(cfg: IonApiConfig) -> TokenManager:
@@ -496,8 +496,8 @@ def token_manager_for(cfg: IonApiConfig) -> TokenManager:
     if cfg.grant_type != GRANT_AUTHORIZATION_CODE:
         return TokenManager(cfg)
     key = (cfg.token_url, cfg.client_id, " ".join(cfg.scopes))
-    with _web_app_tokens_lock:
-        return _web_app_tokens.setdefault(key, WebAppTokenManager(cfg))
+    with _browser_tokens_lock:
+        return _browser_tokens.setdefault(key, BrowserTokenManager(cfg))
 
 
 class PageTooLargeError(RuntimeError):

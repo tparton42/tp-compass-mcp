@@ -585,7 +585,7 @@ def export_csd_to_excel_trn(
 if __name__ == "__main__":
     # Quick CLI self-test:  python server.py --selftest [--trn]
     if "--selftest" in sys.argv:
-        from compass_client import WebAppTokenManager
+        from compass_client import BrowserTokenManager
         from web_signin import SIGN_IN_TIMEOUT
 
         test_trn = "--trn" in sys.argv
@@ -600,7 +600,7 @@ if __name__ == "__main__":
             print("Note:         password grant in use; client_credentials is recommended "
                   "(see README: 'OAuth grant types and scopes').", file=sys.stderr)
         print(f"Compass base: {c.cfg.compass_base}", file=sys.stderr)
-        if isinstance(c.tokens, WebAppTokenManager):
+        if isinstance(c.tokens, BrowserTokenManager):
             c.tokens.sign_in_wait = SIGN_IN_TIMEOUT + 5
             print("Waiting for you to sign in to Infor in your browser...", file=sys.stderr)
         print(f"Pinging {label} Compass...", file=sys.stderr)

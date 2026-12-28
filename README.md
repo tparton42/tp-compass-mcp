@@ -428,8 +428,8 @@ that.
 ## Browser sign-in
 
 With an `.ionapi` file from a **Web Application** authorized app, there is no service account: each person signs in
-on Infor's own page in their browser (including your company's single sign-on, such as
-Microsoft Entra ID, if Infor uses it), and queries run as them. The file identifies the
+on Infor's own page in their browser (with their company account, such as Microsoft
+Entra ID, if Infor is set up that way), and queries run as them. The file identifies the
 app but gives no access to data by itself. It does hold the app's client secret, so
 still don't publish it.
 

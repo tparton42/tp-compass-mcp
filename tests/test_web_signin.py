@@ -34,7 +34,7 @@ def clean(monkeypatch, tmp_path):
     for var in ("IONAPI_FILE", "IONAPI_FILE_TRN", "COMPASS_OAUTH_SCOPE", "COMPASS_OAUTH_SCOPE_TRN"):
         monkeypatch.delenv(var, raising=False)
     monkeypatch.setattr(cc.Path, "home", lambda: tmp_path / "home")
-    monkeypatch.setattr(cc, "_web_app_tokens", {})
+    monkeypatch.setattr(cc, "_browser_tokens", {})
 
 
 def free_port() -> int:
@@ -92,7 +92,7 @@ def approve(url, q):
 
 def manager(ru=None, **extra):
     ru = ru or f"http://localhost:{free_port()}/callback"
-    return cc.WebAppTokenManager(cc.IonApiConfig(
+    return cc.BrowserTokenManager(cc.IonApiConfig(
         {**BASE, "ru": ru, **extra}, base_url_env="COMPASS_BASE_URL_TRN"))
 
 
@@ -148,9 +148,9 @@ def test_installed_folder_is_searched(tmp_path):
 
 
 def test_env_var_can_point_to_any_file_name(tmp_path, monkeypatch):
-    put(tmp_path, "webapp-compass-trn.ionapi", "credentials_trn.ionapi")
-    monkeypatch.setenv("IONAPI_FILE_TRN", str(tmp_path / "webapp-compass-trn.ionapi"))
-    assert cc.find_ionapi_file(tmp_path, *TRN).name == "webapp-compass-trn.ionapi"
+    put(tmp_path, "my-browser-file.ionapi", "credentials_trn.ionapi")
+    monkeypatch.setenv("IONAPI_FILE_TRN", str(tmp_path / "my-browser-file.ionapi"))
+    assert cc.find_ionapi_file(tmp_path, *TRN).name == "my-browser-file.ionapi"
 
 
 def test_env_var_can_be_a_bare_name_or_relative_path(tmp_path, monkeypatch):
@@ -331,4 +331,4 @@ def test_queries_and_exports_share_one_sign_in(tmp_path, monkeypatch):
     monkeypatch.setenv("IONAPI_FILE_TRN", str(path))
     args = ("IONAPI_FILE_TRN", "credentials_trn.ionapi", "COMPASS_BASE_URL_TRN")
     a, b = cc.get_client_for_env(*args), cc.get_client_for_env(*args)
-    assert a.tokens is b.tokens and isinstance(a.tokens, cc.WebAppTokenManager)
+    assert a.tokens is b.tokens and isinstance(a.tokens, cc.BrowserTokenManager)
