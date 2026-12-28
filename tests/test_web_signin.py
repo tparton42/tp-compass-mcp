@@ -138,6 +138,15 @@ def test_creds_folder_with_only_training_does_not_serve_production(tmp_path):
         cc.find_ionapi_file(tmp_path)
 
 
+def test_production_catch_all_skips_training_files(tmp_path):
+    put(tmp_path, "credentials_trn.ionapi")
+    (tmp_path / "a-download.ionapi").write_text(json.dumps({"ti": "T_TRN"}))
+    with pytest.raises(FileNotFoundError):
+        cc.find_ionapi_file(tmp_path)
+    (tmp_path / "my-app.ionapi").write_text(json.dumps({"ti": "T_PRD"}))
+    assert cc.find_ionapi_file(tmp_path).name == "my-app.ionapi"
+
+
 def test_installed_folder_is_searched(tmp_path):
     put(tmp_path / "home" / "compass-mcp", "webapp-compass.ionapi")
     assert cc.find_ionapi_file(tmp_path).name == "webapp-compass.ionapi"

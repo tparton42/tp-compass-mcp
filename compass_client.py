@@ -68,6 +68,17 @@ def _check_webapp_environment(path: Path, env_var: str, default_name: str) -> No
             )
 
 
+def _is_training_file(path: Path) -> bool:
+    """True if the file's name or its tenant ID says it is for training."""
+    if "trn" in path.stem.lower():
+        return True
+    try:
+        tenant = json.loads(path.read_text(encoding="utf-8"))["ti"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return False  # unreadable: let loading it report what's wrong
+    return str(tenant).upper().endswith("_TRN")
+
+
 def find_ionapi_file(
     start: Path | None = None,
     env_var: str = "IONAPI_FILE",
@@ -81,6 +92,7 @@ def find_ionapi_file(
          environment (see WEBAPP_FILES), then a file named *default_name*
       3. The same names next to this module
       4. (only for default env) the first other *.ionapi file next to this module
+         that isn't for training
       5. The same names in ~/compass-mcp/creds, then ~/compass-mcp — the standard install location used
          by install.command/install.bat, so standalone tools (like the Query
          App shared on its own) can find credentials from an existing
@@ -110,7 +122,8 @@ def find_ionapi_file(
     # any still here is for another environment.
     if default_name == "credentials.ionapi":
         candidates = sorted(
-            p for p in here.glob("*.ionapi") if not p.name.lower().startswith("webapp-compass")
+            p for p in here.glob("*.ionapi")
+            if not p.name.lower().startswith("webapp-compass") and not _is_training_file(p)
         )
         if candidates:
             return candidates[0]

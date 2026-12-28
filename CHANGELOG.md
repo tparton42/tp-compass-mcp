@@ -42,6 +42,9 @@ All notable changes to Compass MCP are documented in this file.
   100,000 rows per file since the files are wide.
 
 ### Fixed
+- **Production tools could use a training file** — with no production file present, the server
+  fell back to any `.ionapi` file next to `server.py`, including `credentials_trn.ionapi`. It
+  now skips files whose name or tenant says training, and reports that no file was found.
 - **Windows: `compass` not showing up in Microsoft Store / MSIX Claude Desktop after install** —
   current Store builds moved their config to `%LOCALAPPDATA%\Claude-Data\claude_<id>\` and
   ignore the older `Packages\Claude_*\LocalCache` copy, so the installer was writing to a
