@@ -9,7 +9,9 @@ Credentials are read from standard Infor `.ionapi` files (the native format you
 download from the ION API portal). Nothing is hardcoded. To move this to another
 machine, copy the whole folder — that's it.
 
-Two environments are supported: production and training (TRN).
+Two environments are supported: production and training (TRN). A Web App file
+(webapp-compass-prd.ionapi / webapp-compass-trn.ionapi) makes each user sign in
+to Infor in their browser instead of using a service account.
 
 Tools exposed:
   Production (credentials.ionapi / IONAPI_FILE):
@@ -584,6 +586,9 @@ def export_csd_to_excel_trn(
 if __name__ == "__main__":
     # Quick CLI self-test:  python server.py --selftest [--trn]
     if "--selftest" in sys.argv:
+        from compass_client import WebAppTokenManager
+        from web_signin import SIGN_IN_TIMEOUT
+
         test_trn = "--trn" in sys.argv
         label = "TRN" if test_trn else "Production"
         print(f"Loading {label} credentials...", file=sys.stderr)
@@ -595,6 +600,9 @@ if __name__ == "__main__":
             print("Note:         password grant in use; client_credentials is recommended "
                   "(see README: 'OAuth grant types and scopes').", file=sys.stderr)
         print(f"Compass base: {c.cfg.compass_base}", file=sys.stderr)
+        if isinstance(c.tokens, WebAppTokenManager):
+            c.tokens.sign_in_wait = SIGN_IN_TIMEOUT + 5
+            print("Waiting for you to sign in to Infor in your browser...", file=sys.stderr)
         print(f"Pinging {label} Compass...", file=sys.stderr)
         print(json.dumps(c.ping(), indent=2), file=sys.stderr)
         sys.exit(0)

@@ -47,16 +47,29 @@ if /I not "%SOURCE_DIR%"=="%DEST%" (
   echo   OK - already running from %DEST%
 )
 
-if not exist "%DEST%\credentials.ionapi" (
-  echo   ERROR: credentials.ionapi is missing.
-  echo   Get a service-account .ionapi file from your Infor ION API portal
-  echo   ^(Infor OS Portal -^> API Gateway -^> Authorized Apps^), rename it to
-  echo   "credentials.ionapi", and place it in %SOURCE_DIR%
-  echo   ^(next to install.bat^) before running this installer.
-  echo   Windows may hide the file extension - check it isn't really named
-  echo   credentials.ionapi.json or credentials.ionapi.txt.
-  goto fail
+REM Test production unless only a training Web App file was supplied.
+set "SELFTEST=--selftest"
+set "WEBAPP="
+if exist "%DEST%\webapp-compass-prd.ionapi" set "WEBAPP=1"
+if exist "%DEST%\webapp-compass.ionapi" set "WEBAPP=1"
+if defined WEBAPP goto have_credentials
+if exist "%DEST%\credentials.ionapi" goto have_credentials
+if exist "%DEST%\webapp-compass-trn.ionapi" (
+  set "WEBAPP=1"
+  set "SELFTEST=--selftest --trn"
+  goto have_credentials
 )
+echo   ERROR: No .ionapi credentials file found.
+echo   Place one of these in %SOURCE_DIR%
+echo   ^(next to install.bat^) before running this installer:
+echo     webapp-compass.ionapi  - you sign in with your own Infor login
+echo     credentials.ionapi     - a service account or client-credentials app
+echo   They come from your Infor ION API portal
+echo   ^(Infor OS Portal -^> API Gateway -^> Authorized Apps^).
+echo   Windows may hide the file extension - check it isn't really named
+echo   credentials.ionapi.json or credentials.ionapi.txt.
+goto fail
+:have_credentials
 echo.
 
 REM --- 3. Build the virtual environment ---------------------------------------
@@ -92,11 +105,12 @@ echo.
 
 REM --- 4. Test the Compass connection -----------------------------------------
 echo [4/5] Testing the Compass connection ...
-"%VENV_PY%" "%DEST%\server.py" --selftest 2>&1 | findstr /C:"\"response\": \"pong\"" >nul
+if defined WEBAPP echo   Your browser will open. Sign in with your Infor credentials to continue.
+"%VENV_PY%" "%DEST%\server.py" %SELFTEST% 2>&1 | findstr /C:"\"response\": \"pong\"" >nul
 if errorlevel 1 (
   echo   ERROR: Could not reach Compass / authentication failed.
   echo   Run this for details:
-  echo     "%VENV_PY%" "%DEST%\server.py" --selftest
+  echo     "%VENV_PY%" "%DEST%\server.py" %SELFTEST%
   echo   The credentials may have expired - get a fresh .ionapi from the Infor portal.
   goto fail
 )

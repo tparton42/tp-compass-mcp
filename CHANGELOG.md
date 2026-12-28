@@ -5,6 +5,11 @@ All notable changes to Compass MCP are documented in this file.
 ## [Unreleased]
 
 ### Added
+- **Sign in with your own Infor login (Web App)** — with a Web App `.ionapi` file, named
+  `webapp-compass-prd.ionapi` or `webapp-compass.ionapi` (production) or
+  `webapp-compass-trn.ionapi` (training), each user signs in to Infor in their browser
+  instead of using a service account. Tokens are kept in memory only. The installers accept
+  these files too. New file: `web_signin.py`.
 - **OAuth2 client-credentials grant** — an `.ionapi` file with `"gt": "client_credentials"`
   now works without the `saak`/`sask` service-account keys, so credentials can be issued
   per app (e.g. to a vendor) instead of per service account. Existing password-grant files

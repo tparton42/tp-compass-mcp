@@ -22,6 +22,9 @@ to their own Infor tenant can use this as-is.
 - **One or two `.ionapi` credentials files** from your Infor tenant:
   - `credentials.ionapi` — for production (required)
   - `credentials_trn.ionapi` — for training environment (optional)
+  - or a **Web App** file, `webapp-compass.ionapi` / `webapp-compass-trn.ionapi`, if
+    each person should sign in with their own Infor login — see
+    [Signing in with your own Infor login](#signing-in-with-your-own-infor-login-web-app)
   
   Get these from your Infor ION API administrator, or generate them yourself:
   Infor OS Portal → **API Gateway** → **Authorized Apps** → create/select an
@@ -190,6 +193,7 @@ block. (Company number defaults to `1` for both; override with
 |------|---------|
 | `server.py` | The MCP server (Python, uses the official MCP SDK + httpx) — supports both production and training environments |
 | `compass_client.py` | Shared Compass API client — auth, submit/poll/paginate, environment-aware credential discovery |
+| `web_signin.py` | Browser sign-in used with Web App `.ionapi` files |
 | `exporter.py` | Orchestrates a full query run (submit → poll → paginate → write) for `export_compass_to_excel` — supports both environments |
 | `excel_writer.py` | Streaming, auto-splitting `.xlsx` writer used by `exporter.py` |
 | `install.command` / `install.bat` | One-click installer (recommended — see Quick start) |
@@ -284,7 +288,7 @@ If you'd rather not run the one-click installer, you can do it by hand:
 ## Updating an existing install
 
 To pick up a newer version of this tool (e.g. a new release from this repo),
-just replace `server.py`, `compass_client.py`, `exporter.py`, and
+just replace `server.py`, `compass_client.py`, `web_signin.py`, `exporter.py`, and
 `excel_writer.py` in your installed folder with the latest versions, then
 fully quit and reopen Claude Desktop. Since the server is already registered,
 you don't need to touch `claude_desktop_config.json` or re-run the installer
@@ -364,13 +368,14 @@ Claude config's `env` block if needed, e.g. a longer timeout for big queries:
 
 ## OAuth grant types and scopes
 
-The server supports two ION API grant types. Which one is used is decided by
+The server supports three ION API grant types. Which one is used is decided by
 the `.ionapi` file itself, so there is nothing extra to configure:
 
 | `.ionapi` file | Grant used |
 |---|---|
 | `"gt": "client_credentials"` | **client credentials** — sends only `ci` / `cs`. No service account (`saak`/`sask`) needed. Recommended for new setups and for anyone you share the server with. |
 | `"gt": "password"`, or no `gt` but `saak` + `sask` present | **password** — the original behavior. Still supported, but **we recommend moving to client credentials** (see below). |
+| No `gt`, no `saak`/`sask`, but a redirect URL (`ru`) | **authorization code** — each user signs in to Infor in their browser. See the next section. |
 
 Create a client-credentials file in ION API → **Authorized Apps** → add an app
 with the *Backend Service* / client-credentials option, then **Download
@@ -417,6 +422,44 @@ A scope limits which *APIs* a token can call. It does not limit which Compass
 tables a query can read — use Data Fabric permissions on the Authorized App for
 that.
 
+## Signing in with your own Infor login (Web App)
+
+With a **Web App** `.ionapi` file, there is no service account: each person signs in
+on Infor's own page in their browser (including your company's single sign-on, such as
+Microsoft Entra ID, if Infor uses it), and queries run as them. The file identifies the
+app but gives no access to data by itself. It does hold the app's client secret, so
+still don't publish it.
+
+**Set up the app** (Infor admin, once per environment): in ION API → **Authorized
+Apps**, add an app of type **Web Application**, set its **Redirect URL** to
+`http://localhost:8765/callback`, turn on **Issue Refresh Tokens** so people aren't asked
+to sign in again whenever an access token expires, then **Download credentials**. Any free
+port works; the server reads it from the file.
+
+**Name the file** for its environment and put it next to `server.py`:
+
+| File name | Environment |
+|---|---|
+| `webapp-compass-prd.ionapi` or `webapp-compass.ionapi` | Production |
+| `webapp-compass-trn.ionapi` | Training |
+
+A Web App file is used in preference to `credentials.ionapi` / `credentials_trn.ionapi`
+for the same environment. To keep the file somewhere else, set `IONAPI_FILE` or
+`IONAPI_FILE_TRN` to its path. A file named for the other environment is refused.
+
+**What users see.** The first request opens the browser. After signing in they return to
+Claude; if it took longer than about 45 seconds, Claude asks them to run the request
+again. The sign-in is kept in memory only, so it's needed again after Claude Desktop
+restarts, or when the refresh token expires (or the access token, if the app doesn't issue
+refresh tokens). Test it with `python server.py --selftest` (add `--trn` for training).
+
+**If the Redirect URL isn't a `http://localhost` address**, Infor can't hand the sign-in
+back automatically. The browser page then asks the user to copy the address they land on
+and paste it in. This works, but the site at that address sees the one-time code, so
+use `localhost` for real use.
+
+`fetch_csd` still sends the operator from `CSD_OPERATOR_INIT`, whoever is signed in.
+
 ## Security
 
 - `credentials.ionapi` contains live secrets for your Infor tenant. **Never
@@ -443,6 +486,9 @@ that.
 | Windows: installer says only the Microsoft Store version of Python is installed | The Store build can't be used here. Let the installer install the python.org version (it can sit alongside the Store one), or install it yourself with `winget install --id Python.Python.3.13 -e --source winget --scope user`. |
 | `OAuth token request failed` | Credentials expired/revoked. Re-download the `.ionapi` from the Infor ION API portal and replace `credentials.ionapi`. |
 | `No .ionapi file found` | Ensure `credentials.ionapi` sits next to `server.py`, or set `IONAPI_FILE`. |
+| `Infor sign-in needed` | Finish signing in on the page in your browser, then repeat the request. |
+| Infor shows a redirect URL error when signing in | The app's Redirect URL in ION API no longer matches the `.ionapi` file. Download the file again. |
+| `Could not start the sign-in listener on port ...` | Another program uses that port. Close it, or change the port in the app's Redirect URL and download the file again. |
 | Query `timeout` | Increase `COMPASS_POLL_TIMEOUT`. |
 | Verify from terminal | `./.venv/bin/python server.py --selftest` (production) or `./.venv/bin/python server.py --selftest --trn` (training) |
 | `export_compass_to_excel` fails partway through a huge query | Compass jobs can expire if left idle too long between pages; re-run the export. If it keeps happening on the same query, try a smaller `rows_per_file` so pages write to disk faster. |
