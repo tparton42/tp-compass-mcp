@@ -12,7 +12,8 @@ All notable changes to Compass MCP are documented in this file.
 - **Training-only installs** — the installers now accept `credentials_trn.ionapi` on its own.
 - **`creds` folder** — the recommended place for `.ionapi` files. The server looks there first,
   then next to `server.py` as before, so existing installs don't need to change. Git ignores
-  everything in the folder except its README.
+  everything in the folder except its README. `IONAPI_FILE` / `IONAPI_FILE_TRN` can now be just
+  the name of a file in it, and the self-test prints which file it used.
 - **OAuth2 client-credentials grant** — an `.ionapi` file with `"gt": "client_credentials"`
   now works without the `saak`/`sask` service-account keys, so credentials can be issued
   per app (e.g. to a vendor) instead of per service account. Existing password-grant files

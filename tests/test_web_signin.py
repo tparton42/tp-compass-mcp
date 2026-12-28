@@ -153,6 +153,25 @@ def test_env_var_can_point_to_any_file_name(tmp_path, monkeypatch):
     assert cc.find_ionapi_file(tmp_path, *TRN).name == "webapp-compass-trn.ionapi"
 
 
+def test_env_var_can_be_a_bare_name_or_relative_path(tmp_path, monkeypatch):
+    app, cwd = tmp_path / "app", tmp_path / "cwd"
+    put(app / "creds", "client-trn.ionapi")
+    put(app, "client-trn.ionapi", "beside.ionapi")
+    put(cwd, "local.ionapi")
+    monkeypatch.chdir(cwd)
+    for value, expected in [
+        ("client-trn.ionapi", app / "creds" / "client-trn.ionapi"),
+        ("beside.ionapi", app / "beside.ionapi"),
+        ("creds/client-trn.ionapi", app / "creds" / "client-trn.ionapi"),
+        ("local.ionapi", cwd / "local.ionapi"),
+    ]:
+        monkeypatch.setenv("IONAPI_FILE_TRN", value)
+        assert cc.find_ionapi_file(app, *TRN).resolve() == expected.resolve()
+    monkeypatch.setenv("IONAPI_FILE_TRN", "missing.ionapi")
+    with pytest.raises(FileNotFoundError, match="missing file.*creds"):
+        cc.find_ionapi_file(app, *TRN)
+
+
 @pytest.mark.parametrize("tenant, base_url_env, ok", [
     ("T_TRN", "COMPASS_BASE_URL_TRN", True), ("T_PRD", "COMPASS_BASE_URL", True),
     ("T_TRN", "COMPASS_BASE_URL", False), ("T_PRD", "COMPASS_BASE_URL_TRN", False),

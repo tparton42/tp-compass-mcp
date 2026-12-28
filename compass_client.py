@@ -73,7 +73,8 @@ def find_ionapi_file(
     """Locate an .ionapi credentials file.
 
     Priority:
-      1. The env var named by *env_var* (absolute or relative path, ~ expansion supported)
+      1. The env var named by *env_var*: a path (~ expansion supported), or just a
+         file name, which is also looked up in creds/ and next to this module
       2. A file named *default_name* in the creds/ folder next to this module
       3. The same name next to this module
       4. (only for default env) the first other *.ionapi file next to this module
@@ -83,14 +84,20 @@ def find_ionapi_file(
          App shared on its own) can find credentials from an existing
          compass-mcp install without needing their own copy.
     """
+    here = (start or Path(__file__).resolve().parent)
     env_path = os.environ.get(env_var)
     if env_path:
         p = Path(env_path).expanduser()
-        if not p.is_file():
-            raise FileNotFoundError(f"{env_var} points to a missing file: {p}")
-        return p
+        # Joining an absolute path gives that path back, so this only adds places
+        # to look for relative ones.
+        for candidate in (p, here / CREDS_DIR / p, here / p):
+            if candidate.is_file():
+                return candidate
+        raise FileNotFoundError(
+            f"{env_var} points to a missing file: {p}"
+            + ("" if p.is_absolute() else f" (also looked in {here / CREDS_DIR} and {here})")
+        )
 
-    here = (start or Path(__file__).resolve().parent)
     names = (default_name, *ALSO_ACCEPTED.get(default_name, ()))
 
     def named_file(folder: Path) -> Path | None:
@@ -196,6 +203,7 @@ class IonApiConfig:
         csd_base_url_env: str = "CSD_BASE_URL",
         scope_env: str | None = None,
     ):
+        self.path: Path | None = None  # the file this came from, if any
         self.tenant = raw["ti"]
         self.client_id = raw["ci"]
         self.client_secret = raw["cs"]
@@ -273,12 +281,14 @@ class IonApiConfig:
         if missing:
             raise ValueError(f"{path} is missing required keys: {missing}")
         try:
-            return cls(
+            cfg = cls(
                 raw,
                 base_url_env=base_url_env,
                 csd_base_url_env=csd_base_url_env,
                 scope_env=scope_env,
             )
+            cfg.path = path
+            return cfg
         except ValueError as e:
             raise ValueError(f"{path}: {e}") from None
 

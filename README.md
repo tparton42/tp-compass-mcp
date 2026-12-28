@@ -462,6 +462,21 @@ Keep `.ionapi` files in the `creds` folder. The server looks there first, then n
 `server.py`, so existing installs keep working without moving anything. `IONAPI_FILE` and
 `IONAPI_FILE_TRN` override both.
 
+**Using a different file name.** Set `IONAPI_FILE` (production) or `IONAPI_FILE_TRN`
+(training) to the file's name if it's in `creds`, or to a full path if it's somewhere else.
+This is handy for keeping one file per sign-in type and testing each in turn:
+
+```bash
+IONAPI_FILE_TRN=browser-trn.ionapi  ./.venv/bin/python server.py --selftest --trn
+IONAPI_FILE_TRN=client-trn.ionapi   ./.venv/bin/python server.py --selftest --trn
+IONAPI_FILE_TRN=password-trn.ionapi ./.venv/bin/python server.py --selftest --trn
+```
+
+On Windows Command Prompt, run `set IONAPI_FILE_TRN=client-trn.ionapi` first, then
+`.venv\Scripts\python.exe server.py --selftest --trn`. The self-test prints the file and
+grant type it used. For Claude Desktop, set the same variables in the `env` block of its config
+(see [Configuration overrides](#configuration-overrides-optional)) and restart it.
+
 ## Security
 
 - The files in `creds` contain live secrets for your Infor tenant. **Never
