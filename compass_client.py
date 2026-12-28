@@ -50,22 +50,8 @@ SIGN_IN_WAIT = float(os.environ.get("COMPASS_SIGN_IN_WAIT", "45"))
 # Recommended folder for .ionapi files, inside the compass-mcp folder.
 CREDS_DIR = "creds"
 
-# Web App (browser sign-in) files are recognised by name, which also says which
-# environment they are for. Keyed by the other credentials name for that one.
-WEBAPP_FILES = {
-    "credentials.ionapi": ("webapp-compass-prd.ionapi", "webapp-compass.ionapi"),
-    "credentials_trn.ionapi": ("webapp-compass-trn.ionapi",),
-}
-
-
-def _check_webapp_environment(path: Path, env_var: str, default_name: str) -> None:
-    """Refuse a Web App file whose name says it is for the other environment."""
-    for other, names in WEBAPP_FILES.items():
-        if default_name in WEBAPP_FILES and other != default_name and path.name.lower() in names:
-            raise ValueError(
-                f"{env_var} points to {path.name}, which is for the other environment "
-                f"(expected {' or '.join(WEBAPP_FILES[default_name])})."
-            )
+# The hyphenated training name is an easy slip, so accept it too.
+ALSO_ACCEPTED = {"credentials_trn.ionapi": ("credentials-trn.ionapi",)}
 
 
 def _is_training_file(path: Path) -> bool:
@@ -88,12 +74,11 @@ def find_ionapi_file(
 
     Priority:
       1. The env var named by *env_var* (absolute or relative path, ~ expansion supported)
-      2. In the creds/ folder next to this module: a Web App file for this
-         environment (see WEBAPP_FILES), then a file named *default_name*
-      3. The same names next to this module
+      2. A file named *default_name* in the creds/ folder next to this module
+      3. The same name next to this module
       4. (only for default env) the first other *.ionapi file next to this module
          that isn't for training
-      5. The same names in ~/compass-mcp/creds, then ~/compass-mcp — the standard install location used
+      5. The same name in ~/compass-mcp/creds, then ~/compass-mcp — the standard install location used
          by install.command/install.bat, so standalone tools (like the Query
          App shared on its own) can find credentials from an existing
          compass-mcp install without needing their own copy.
@@ -103,11 +88,10 @@ def find_ionapi_file(
         p = Path(env_path).expanduser()
         if not p.is_file():
             raise FileNotFoundError(f"{env_var} points to a missing file: {p}")
-        _check_webapp_environment(p, env_var, default_name)
         return p
 
     here = (start or Path(__file__).resolve().parent)
-    names = (*WEBAPP_FILES.get(default_name, ()), default_name)
+    names = (default_name, *ALSO_ACCEPTED.get(default_name, ()))
 
     def named_file(folder: Path) -> Path | None:
         paths = (d / name for d in (folder / CREDS_DIR, folder) for name in names)
@@ -118,13 +102,9 @@ def find_ionapi_file(
         return found
 
     # Fallback glob only for the production (default) case so TRN doesn't
-    # accidentally pick up the wrong file. Web App files were handled above, so
-    # any still here is for another environment.
+    # accidentally pick up the wrong file.
     if default_name == "credentials.ionapi":
-        candidates = sorted(
-            p for p in here.glob("*.ionapi")
-            if not p.name.lower().startswith("webapp-compass") and not _is_training_file(p)
-        )
+        candidates = sorted(p for p in here.glob("*.ionapi") if not _is_training_file(p))
         if candidates:
             return candidates[0]
 
@@ -134,7 +114,7 @@ def find_ionapi_file(
         return found
 
     raise FileNotFoundError(
-        f"No .ionapi file found. Place {' or '.join(names)} in "
+        f"No .ionapi file found. Place {default_name} in "
         f"{here / CREDS_DIR}, set {env_var}, or install compass-mcp first (this tool also looks "
         f"in ~/{mcp_install.name})."
     )
@@ -255,6 +235,14 @@ class IonApiConfig:
         self.redirect_uri: str | None = None
         self.authorize_url: str | None = None
         if self.grant_type == GRANT_AUTHORIZATION_CODE:
+            # Every sign-in type uses the same file names, so catch a file saved
+            # under the wrong one. Older types are left alone: they never checked.
+            wrong = "_PRD" if base_url_env.endswith("_TRN") else "_TRN"
+            if str(self.tenant).upper().endswith(wrong):
+                raise ValueError(
+                    f"this file is for tenant {self.tenant}, but it is set up as the "
+                    f"{'training' if wrong == '_PRD' else 'production'} credentials"
+                )
             self.redirect_uri = raw["ru"]
             self.authorize_url = f"{pu}/{raw['oa'].lstrip('/')}"
 

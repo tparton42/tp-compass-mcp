@@ -1,4 +1,4 @@
-"""Tests for browser sign-in with Web App .ionapi files.
+"""Tests for browser sign-in and for finding .ionapi files.
 
 The Infor side is faked with httpx.MockTransport; the local sign-in page is the
 real one, driven over HTTP.
@@ -92,7 +92,8 @@ def approve(url, q):
 
 def manager(ru=None, **extra):
     ru = ru or f"http://localhost:{free_port()}/callback"
-    return cc.WebAppTokenManager(cc.IonApiConfig({**BASE, "ru": ru, **extra}))
+    return cc.WebAppTokenManager(cc.IonApiConfig(
+        {**BASE, "ru": ru, **extra}, base_url_env="COMPASS_BASE_URL_TRN"))
 
 
 # --- which file is used -----------------------------------------------------
@@ -103,22 +104,14 @@ def put(folder, *names):
         (folder / n).write_text("{}")
 
 
-@pytest.mark.parametrize("name", ["webapp-compass-prd.ionapi", "webapp-compass.ionapi"])
-def test_production_names(tmp_path, name):
-    put(tmp_path, name, "credentials.ionapi", "webapp-compass-trn.ionapi")
-    assert cc.find_ionapi_file(tmp_path).name == name
+TRN = ("IONAPI_FILE_TRN", "credentials_trn.ionapi")
 
 
-def test_training_name(tmp_path):
-    put(tmp_path, "webapp-compass-trn.ionapi", "credentials_trn.ionapi")
-    found = cc.find_ionapi_file(tmp_path, "IONAPI_FILE_TRN", "credentials_trn.ionapi")
-    assert found.name == "webapp-compass-trn.ionapi"
-
-
-def test_training_file_is_never_picked_for_production(tmp_path):
-    put(tmp_path, "webapp-compass-trn.ionapi")
-    with pytest.raises(FileNotFoundError):
-        cc.find_ionapi_file(tmp_path)
+def test_hyphenated_training_name_is_accepted(tmp_path):
+    put(tmp_path / "creds", "credentials-trn.ionapi")
+    assert cc.find_ionapi_file(tmp_path, *TRN).name == "credentials-trn.ionapi"
+    put(tmp_path / "creds", "credentials_trn.ionapi")
+    assert cc.find_ionapi_file(tmp_path, *TRN).name == "credentials_trn.ionapi"
 
 
 @pytest.mark.parametrize("env, name", [
@@ -133,7 +126,7 @@ def test_creds_folder_is_searched_first(tmp_path, env, name):
 
 
 def test_creds_folder_with_only_training_does_not_serve_production(tmp_path):
-    put(tmp_path / "creds", "webapp-compass-trn.ionapi")
+    put(tmp_path / "creds", "credentials_trn.ionapi")
     with pytest.raises(FileNotFoundError, match="creds"):
         cc.find_ionapi_file(tmp_path)
 
@@ -148,19 +141,29 @@ def test_production_catch_all_skips_training_files(tmp_path):
 
 
 def test_installed_folder_is_searched(tmp_path):
-    put(tmp_path / "home" / "compass-mcp", "webapp-compass.ionapi")
-    assert cc.find_ionapi_file(tmp_path).name == "webapp-compass.ionapi"
+    put(tmp_path / "home" / "compass-mcp", "credentials.ionapi")
+    assert cc.find_ionapi_file(tmp_path).parent.name == "compass-mcp"
     put(tmp_path / "home" / "compass-mcp" / "creds", "credentials.ionapi")
     assert cc.find_ionapi_file(tmp_path).parent.name == "creds"
 
 
-def test_env_var_pointing_at_the_other_environment_is_refused(tmp_path, monkeypatch):
-    put(tmp_path, "webapp-compass-trn.ionapi", "webapp-compass.ionapi")
-    monkeypatch.setenv("IONAPI_FILE", str(tmp_path / "webapp-compass-trn.ionapi"))
-    with pytest.raises(ValueError, match="other environment"):
-        cc.find_ionapi_file(tmp_path)
+def test_env_var_can_point_to_any_file_name(tmp_path, monkeypatch):
+    put(tmp_path, "webapp-compass-trn.ionapi", "credentials_trn.ionapi")
     monkeypatch.setenv("IONAPI_FILE_TRN", str(tmp_path / "webapp-compass-trn.ionapi"))
-    assert cc.find_ionapi_file(tmp_path, "IONAPI_FILE_TRN", "credentials_trn.ionapi")
+    assert cc.find_ionapi_file(tmp_path, *TRN).name == "webapp-compass-trn.ionapi"
+
+
+@pytest.mark.parametrize("tenant, base_url_env, ok", [
+    ("T_TRN", "COMPASS_BASE_URL_TRN", True), ("T_PRD", "COMPASS_BASE_URL", True),
+    ("T_TRN", "COMPASS_BASE_URL", False), ("T_PRD", "COMPASS_BASE_URL_TRN", False),
+])
+def test_browser_file_for_the_other_environment_is_refused(tenant, base_url_env, ok):
+    raw = {**BASE, "ti": tenant, "ru": "http://localhost:1/cb"}
+    if ok:
+        assert cc.IonApiConfig(raw, base_url_env=base_url_env).grant_type == "authorization_code"
+    else:
+        with pytest.raises(ValueError, match="this file is for tenant"):
+            cc.IonApiConfig(raw, base_url_env=base_url_env)
 
 
 # --- signing in -------------------------------------------------------------
@@ -304,7 +307,7 @@ def test_outage_during_refresh_does_not_ask_to_sign_in(monkeypatch):
 
 
 def test_queries_and_exports_share_one_sign_in(tmp_path, monkeypatch):
-    path = tmp_path / "webapp-compass-trn.ionapi"
+    path = tmp_path / "any-name.ionapi"
     path.write_text(json.dumps({**BASE, "ru": "http://localhost:1/cb"}))
     monkeypatch.setenv("IONAPI_FILE_TRN", str(path))
     args = ("IONAPI_FILE_TRN", "credentials_trn.ionapi", "COMPASS_BASE_URL_TRN")

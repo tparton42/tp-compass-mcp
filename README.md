@@ -20,11 +20,12 @@ to their own Infor tenant can use this as-is.
   used — the installer will offer the python.org version instead.
 - **Claude Desktop**
 - **One or two `.ionapi` credentials files** from your Infor tenant:
-  - `credentials.ionapi` — for production (required)
-  - `credentials_trn.ionapi` — for training environment (optional)
-  - or a **Web App** file, `webapp-compass.ionapi` / `webapp-compass-trn.ionapi`, if
-    each person should sign in with their own Infor login — see
-    [Signing in with your own Infor login](#signing-in-with-your-own-infor-login-web-app)
+  - `credentials.ionapi` — for production
+  - `credentials_trn.ionapi` — for training environment
+
+  You need at least one. The names are the same whether the file uses
+  [browser sign-in](#browser-sign-in), client credentials or a password-grant service
+  account; the server reads the type from the file.
   
   Get these from your Infor ION API administrator, or generate them yourself:
   Infor OS Portal → **API Gateway** → **Authorized Apps** → create/select an
@@ -36,9 +37,9 @@ to their own Infor tenant can use this as-is.
 1. **Download this repo** — click the green **Code** button above → **Download ZIP**
    — and unzip it anywhere (e.g. Desktop or Downloads).
 2. Drop your credentials file(s) into the **`creds`** folder inside the unzipped folder:
-   - Rename your production credentials to `credentials.ionapi` (required)
-   - (Optional) Rename a training credentials file to `credentials_trn.ionapi` if you have access to a training environment
-   - Signing in with your own Infor login instead? Use the [Web App file names](#signing-in-with-your-own-infor-login-web-app). One file is enough, for either environment.
+   - Name your production credentials `credentials.ionapi`
+   - Name your training credentials `credentials_trn.ionapi`, if you have access to a training environment
+   - One file is enough, for either environment
 3. Run the installer:
    - **macOS:** double-click `install.command`
    - **Windows:** double-click `install.bat`
@@ -194,7 +195,7 @@ block. (Company number defaults to `1` for both; override with
 |------|---------|
 | `server.py` | The MCP server (Python, uses the official MCP SDK + httpx) — supports both production and training environments |
 | `compass_client.py` | Shared Compass API client — auth, submit/poll/paginate, environment-aware credential discovery |
-| `web_signin.py` | Browser sign-in used with Web App `.ionapi` files |
+| `web_signin.py` | Browser sign-in, for `.ionapi` files that use it |
 | `exporter.py` | Orchestrates a full query run (submit → poll → paginate → write) for `export_compass_to_excel` — supports both environments |
 | `excel_writer.py` | Streaming, auto-splitting `.xlsx` writer used by `exporter.py` |
 | `install.command` / `install.bat` | One-click installer (recommended — see Quick start) |
@@ -210,8 +211,8 @@ block. (Company number defaults to `1` for both; override with
 | `SX_Dictionary_AI_v3.md` | CSD/SX.e table & field reference — optional Claude Project Knowledge file (see above) |
 | `compass-query-agent-instructions.md` | Starting-point Claude Project Instructions template (see above) |
 | `creds/` | **Put your `.ionapi` files here.** Git ignores everything in it except its README |
-| `creds/credentials.ionapi` | **You provide this** — your own Infor ION API service-account credentials for production. Never commit it; see Security below. |
-| `creds/credentials_trn.ionapi` | **You provide this** — your own Infor ION API service-account credentials for training environment (optional). Never commit it; see Security below. |
+| `creds/credentials.ionapi` | **You provide this** — your own Infor ION API credentials for production, of any sign-in type. Never commit it; see Security below. |
+| `creds/credentials_trn.ionapi` | **You provide this** — the same for the training environment. Never commit it; see Security below. |
 
 ## Manual setup
 
@@ -377,7 +378,7 @@ the `.ionapi` file itself, so there is nothing extra to configure:
 |---|---|
 | `"gt": "client_credentials"` | **client credentials** — sends only `ci` / `cs`. No service account (`saak`/`sask`) needed. Recommended for new setups and for anyone you share the server with. |
 | `"gt": "password"`, or no `gt` but `saak` + `sask` present | **password** — the original behavior. Still supported, but **we recommend moving to client credentials** (see below). |
-| No `gt`, no `saak`/`sask`, but a redirect URL (`ru`) | **authorization code** — each user signs in to Infor in their browser. See the next section. |
+| No `gt`, no `saak`/`sask`, but a redirect URL (`ru`) | **authorization code** (browser sign-in) — each user signs in to Infor in their browser. See the next section. |
 
 Create a client-credentials file in ION API → **Authorized Apps** → add an app
 with the *Backend Service* / client-credentials option, then **Download
@@ -424,9 +425,9 @@ A scope limits which *APIs* a token can call. It does not limit which Compass
 tables a query can read — use Data Fabric permissions on the Authorized App for
 that.
 
-## Signing in with your own Infor login (Web App)
+## Browser sign-in
 
-With a **Web App** `.ionapi` file, there is no service account: each person signs in
+With an `.ionapi` file from a **Web Application** authorized app, there is no service account: each person signs in
 on Infor's own page in their browser (including your company's single sign-on, such as
 Microsoft Entra ID, if Infor uses it), and queries run as them. The file identifies the
 app but gives no access to data by itself. It does hold the app's client secret, so
@@ -438,16 +439,9 @@ Apps**, add an app of type **Web Application**, set its **Redirect URL** to
 to sign in again whenever an access token expires, then **Download credentials**. Any free
 port works; the server reads it from the file.
 
-**Name the file** for its environment and put it in the `creds` folder:
-
-| File name | Environment |
-|---|---|
-| `webapp-compass-prd.ionapi` or `webapp-compass.ionapi` | Production |
-| `webapp-compass-trn.ionapi` | Training |
-
-A Web App file is used in preference to `credentials.ionapi` / `credentials_trn.ionapi`
-for the same environment in the same folder. To keep the file somewhere else, set `IONAPI_FILE` or
-`IONAPI_FILE_TRN` to its path. A file named for the other environment is refused.
+**Save the file** in the `creds` folder as `credentials.ionapi` (production) or
+`credentials_trn.ionapi` (training), like any other type. If the file's tenant shows it
+belongs to the other environment, it's refused.
 
 **What users see.** The first request opens the browser. After signing in they return to
 Claude; if it took longer than about 45 seconds, Claude asks them to run the request
@@ -494,8 +488,9 @@ Keep `.ionapi` files in the `creds` folder. The server looks there first, then n
 | Windows: "python is not recognized" / Python not found | Run `install.bat` and answer **Y** when it offers to install Python. Or install Python from python.org yourself (tick "Add Python to PATH") and try again. |
 | Windows: installer says only the Microsoft Store version of Python is installed | The Store build can't be used here. Let the installer install the python.org version (it can sit alongside the Store one), or install it yourself with `winget install --id Python.Python.3.13 -e --source winget --scope user`. |
 | `OAuth token request failed` | Credentials expired/revoked. Re-download the `.ionapi` from the Infor ION API portal and replace `credentials.ionapi`. |
-| `No .ionapi file found` | Put `credentials.ionapi` (or a Web App file) in the `creds` folder, or set `IONAPI_FILE`. |
+| `No .ionapi file found` | Put `credentials.ionapi` in the `creds` folder, or set `IONAPI_FILE`. |
 | `Infor sign-in needed` | Finish signing in on the page in your browser, then repeat the request. |
+| `this file is for tenant ...` | A training file was saved as the production one, or the other way round. Rename it. |
 | Infor shows a redirect URL error when signing in | The app's Redirect URL in ION API no longer matches the `.ionapi` file. Download the file again. |
 | `Could not start the sign-in listener on port ...` | Another program uses that port. Close it, or change the port in the app's Redirect URL and download the file again. |
 | Query `timeout` | Increase `COMPASS_POLL_TIMEOUT`. |

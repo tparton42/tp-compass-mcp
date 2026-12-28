@@ -9,9 +9,8 @@ Credentials are read from standard Infor `.ionapi` files (the native format you
 download from the ION API portal), kept in creds/. Nothing is hardcoded. To move this to another
 machine, copy the whole folder — that's it.
 
-Two environments are supported: production and training (TRN). A Web App file
-(webapp-compass-prd.ionapi / webapp-compass-trn.ionapi) makes each user sign in
-to Infor in their browser instead of using a service account.
+Two environments are supported: production and training (TRN). The type of
+sign-in (browser, client credentials or password) is read from each file.
 
 Tools exposed:
   Production (credentials.ionapi / IONAPI_FILE):

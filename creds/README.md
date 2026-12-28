@@ -1,14 +1,13 @@
 # Put your .ionapi file(s) here
 
-The server looks in this folder first. Name each file for its environment:
+| File name | Environment |
+|---|---|
+| `credentials.ionapi` | Production |
+| `credentials_trn.ionapi` | Training (TRN) |
 
-| Sign-in type | Production | Training (TRN) |
-|---|---|---|
-| Your own Infor login (Web App) | `webapp-compass-prd.ionapi` or `webapp-compass.ionapi` | `webapp-compass-trn.ionapi` |
-| Client credentials or service account | `credentials.ionapi` | `credentials_trn.ionapi` |
-
-You only need the file for the environment you use. If both types are here for one
-environment, the Web App file is used.
+You only need the file for the environment you use. The names are the same for every type
+of sign-in (browser sign-in, client credentials or password): the server reads the type
+from the file.
 
 Git ignores everything in this folder except this README, so your files are never
 committed.
