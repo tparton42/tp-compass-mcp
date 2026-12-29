@@ -9,6 +9,8 @@ All notable changes to Compass MCP are documented in this file.
   user signs in to Infor in their browser instead of using a service account. The file names
   stay `credentials.ionapi` and `credentials_trn.ionapi`; the sign-in type is read from the
   file. Tokens are kept in memory only. New file: `web_signin.py`.
+- **Choice of browser for sign-in** — `COMPASS_BROWSER` / `COMPASS_BROWSER_TRN` pick the browser,
+  and optionally a private window, for each environment. The default browser is used otherwise.
 - **Requests no longer wait for each other** — tools run in worker threads, so a slow query or
   an unfinished sign-in in one environment doesn't hold up the other. Exports still run one at
   a time, since two could write to the same file.
